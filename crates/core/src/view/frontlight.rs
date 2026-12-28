@@ -210,6 +210,7 @@ impl FrontlightWindow {
         let LightLevels { intensity, warmth } = frontlight_levels;
         context.frontlight.set_intensity(intensity);
         context.frontlight.set_warmth(warmth);
+        context.settings.frontlight_levels = context.frontlight.levels();
         if CURRENT_DEVICE.has_natural_light() {
             if let Some(slider_intensity) = self.child_mut(3).downcast_mut::<Slider>() {
                 slider_intensity.update(intensity, rq);
@@ -235,10 +236,12 @@ impl View for FrontlightWindow {
         match *evt {
             Event::Slider(SliderId::LightIntensity, value, _) => {
                 context.frontlight.set_intensity(value);
+                context.settings.frontlight_levels = context.frontlight.levels();
                 true
             },
             Event::Slider(SliderId::LightWarmth, value, _) => {
                 context.frontlight.set_warmth(value);
+                context.settings.frontlight_levels = context.frontlight.levels();
                 true
             },
             Event::Gesture(GestureEvent::Tap(center)) if !self.rect.includes(center) => {

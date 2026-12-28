@@ -143,14 +143,20 @@ fn schedule_task(id: TaskId, event: Event, delay: Duration, hub: &Sender<Event>,
     });
 }
 
+fn dim_frontlight_for_sleep(context: &mut Context) {
+    if context.settings.frontlight {
+        let cur = context.frontlight.levels();
+        if cur.intensity > 0.0 || cur.warmth > 0.0 {
+            context.settings.frontlight_levels = cur;
+        }
+        context.frontlight.set_intensity(0.0);
+        context.frontlight.set_warmth(0.0);
+    }
+}
+
 fn resume(id: TaskId, tasks: &mut Vec<Task>, view: &mut dyn View, hub: &Sender<Event>, rq: &mut RenderQueue, context: &mut Context) {
     if id == TaskId::Suspend {
         tasks.retain(|task| task.id != TaskId::Suspend);
-        if context.settings.frontlight {
-            let levels = context.settings.frontlight_levels;
-            context.frontlight.set_warmth(levels.warmth);
-            context.frontlight.set_intensity(levels.intensity);
-        }
         if context.settings.wifi {
             Command::new("scripts/wifi-enable.sh")
                     .status()
@@ -159,6 +165,11 @@ fn resume(id: TaskId, tasks: &mut Vec<Task>, view: &mut dyn View, hub: &Sender<E
     }
     if id == TaskId::Suspend || id == TaskId::PrepareSuspend {
         tasks.retain(|task| task.id != TaskId::PrepareSuspend);
+        if context.settings.frontlight {
+            let levels = context.settings.frontlight_levels;
+            context.frontlight.set_warmth(levels.warmth);
+            context.frontlight.set_intensity(levels.intensity);
+        }
         if let Some(index) = locate::<Intermission>(view) {
             let rect = *view.child(index).rect();
             view.children_mut().remove(index);
@@ -348,6 +359,7 @@ pub fn run() -> Result<(), Error> {
                         } else if tasks.iter().any(|task| task.id == TaskId::Suspend) {
                             resume(TaskId::Suspend, &mut tasks, view.as_mut(), &tx, &mut rq, &mut context);
                         } else {
+                            dim_frontlight_for_sleep(&mut context);
                             view.handle_event(&Event::Suspend, &tx, &mut bus, &mut rq, &mut context);
                             let interm = Intermission::new(context.fb.rect(), IntermKind::Suspend, &context);
                             rq.add(RenderData::new(interm.id(), *interm.rect(), UpdateMode::Full));
@@ -372,6 +384,7 @@ pub fn run() -> Result<(), Error> {
                             continue;
                         }
 
+                        dim_frontlight_for_sleep(&mut context);
                         view.handle_event(&Event::Suspend, &tx, &mut bus, &mut rq, &mut context);
                         let interm = Intermission::new(context.fb.rect(), IntermKind::Suspend, &context);
                         rq.add(RenderData::new(interm.id(), *interm.rect(), UpdateMode::Full));
@@ -564,15 +577,11 @@ pub fn run() -> Result<(), Error> {
             Event::PrepareSuspend => {
                 tasks.retain(|task| task.id != TaskId::PrepareSuspend);
                 wait_for_all(&mut updating, &mut context);
+                dim_frontlight_for_sleep(&mut context);
                 let path = Path::new(SETTINGS_PATH);
                 save_toml(&context.settings, path).map_err(|e| eprintln!("Can't save settings: {:#}.", e)).ok();
                 context.library.flush();
 
-                if context.settings.frontlight {
-                    context.settings.frontlight_levels = context.frontlight.levels();
-                    context.frontlight.set_intensity(0.0);
-                    context.frontlight.set_warmth(0.0);
-                }
                 if context.settings.wifi {
                     Command::new("scripts/wifi-disable.sh")
                             .status()
@@ -647,16 +656,12 @@ pub fn run() -> Result<(), Error> {
                     }
                     view = item.view;
                 }
+                dim_frontlight_for_sleep(&mut context);
                 let path = Path::new(SETTINGS_PATH);
                 save_toml(&context.settings, path)
                          .map_err(|e| eprintln!("Can't save settings: {:#}.", e)).ok();
                 context.library.flush();
 
-                if context.settings.frontlight {
-                    context.settings.frontlight_levels = context.frontlight.levels();
-                    context.frontlight.set_intensity(0.0);
-                    context.frontlight.set_warmth(0.0);
-                }
                 if context.settings.wifi {
                     Command::new("scripts/wifi-disable.sh")
                             .status()
@@ -965,6 +970,7 @@ pub fn run() -> Result<(), Error> {
                 }
                 let seconds = 60.0 * context.settings.auto_suspend;
                 if inactive_since.elapsed() > Duration::from_secs_f32(seconds) {
+                    dim_frontlight_for_sleep(&mut context);
                     view.handle_event(&Event::Suspend, &tx, &mut bus, &mut rq, &mut context);
                     let interm = Intermission::new(context.fb.rect(), IntermKind::Suspend, &context);
                     rq.add(RenderData::new(interm.id(), *interm.rect(), UpdateMode::Full));
@@ -989,9 +995,12 @@ pub fn run() -> Result<(), Error> {
         context.fb.set_rotation(initial_rotation).ok();
     }
 
-    if tasks.iter().all(|task| task.id != TaskId::Suspend) {
+    if tasks.iter().all(|task| task.id != TaskId::Suspend && task.id != TaskId::PrepareSuspend) {
         if context.settings.frontlight {
-            context.settings.frontlight_levels = context.frontlight.levels();
+            let cur = context.frontlight.levels();
+            if cur.intensity > 0.0 || cur.warmth > 0.0 {
+                context.settings.frontlight_levels = cur;
+            }
         }
     }
 

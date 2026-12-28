@@ -25,7 +25,7 @@ impl Frontlight for StandardFrontlight {
     fn set_intensity(&mut self, value: f32) {
         let ret = unsafe {
             write_frontlight_intensity(self.interface.as_raw_fd(),
-                                       value as libc::c_int)
+                                       value.round() as libc::c_int)
         };
         if ret.is_ok() {
             self.value = value;
