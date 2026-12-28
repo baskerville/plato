@@ -74,6 +74,9 @@ path = "/mnt/onboard/.kobo/kepub"
 suspend = "logo:"
 power-off = "logo:"
 share = "logo:"
+# Optional background color for letterboxed cover or image intermissions.
+# Possible values: "white", "black".
+# background = "black"
 
 [home]
 # Show the address bar that display the path of the current directory.

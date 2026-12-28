@@ -5,9 +5,9 @@ use crate::geom::Rectangle;
 use crate::font::{Fonts, font_from_style, DISPLAY_STYLE};
 use super::{View, Event, Hub, Bus, Id, ID_FEEDER, RenderQueue};
 use crate::framebuffer::Framebuffer;
-use crate::settings::{IntermKind, LOGO_SPECIAL_PATH, COVER_SPECIAL_PATH};
+use crate::settings::{IntermKind, IntermBackground, LOGO_SPECIAL_PATH, COVER_SPECIAL_PATH};
 use crate::metadata::{SortMethod, BookQuery, sort};
-use crate::color::{TEXT_NORMAL, TEXT_INVERTED_HARD};
+use crate::color::{BLACK, WHITE, TEXT_NORMAL, TEXT_INVERTED_HARD};
 use crate::context::Context;
 
 pub struct Intermission {
@@ -16,6 +16,7 @@ pub struct Intermission {
     children: Vec<Box<dyn View>>,
     message: Message,
     halt: bool,
+    background: Option<IntermBackground>,
 }
 
 pub enum Message {
@@ -50,6 +51,7 @@ impl Intermission {
             children: Vec::new(),
             message,
             halt: kind == IntermKind::PowerOff,
+            background: context.settings.intermissions.background,
         }
     }
 }
@@ -66,7 +68,17 @@ impl View for Intermission {
             TEXT_NORMAL
         };
 
-        fb.draw_rectangle(&self.rect, scheme[0]);
+        let bg_color = match (&self.message, self.background) {
+            (Message::Cover(_) | Message::Image(_), Some(IntermBackground::Black)) => {
+                if fb.inverted() { WHITE } else { BLACK }
+            },
+            (Message::Cover(_) | Message::Image(_), Some(IntermBackground::White)) => {
+                if fb.inverted() { BLACK } else { WHITE }
+            },
+            _ => scheme[0],
+        };
+
+        fb.draw_rectangle(&self.rect, bg_color);
 
         match self.message {
             Message::Text(ref text) => {

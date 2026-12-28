@@ -73,12 +73,32 @@ impl IntermKind {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+pub enum IntermBackground {
+    White,
+    Black,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
 pub struct Intermissions {
     suspend: PathBuf,
     power_off: PathBuf,
     share: PathBuf,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background: Option<IntermBackground>,
+}
+
+impl Default for Intermissions {
+    fn default() -> Self {
+        Intermissions {
+            suspend: PathBuf::from(LOGO_SPECIAL_PATH),
+            power_off: PathBuf::from(LOGO_SPECIAL_PATH),
+            share: PathBuf::from(LOGO_SPECIAL_PATH),
+            background: None,
+        }
+    }
 }
 
 impl Index<IntermKind> for Intermissions {
@@ -537,11 +557,7 @@ impl Default for Settings {
             auto_power_off: 3.0,
             time_format: "%H:%M".to_string(),
             date_format: "%A, %B %-d, %Y".to_string(),
-            intermissions: Intermissions {
-                suspend: PathBuf::from(LOGO_SPECIAL_PATH),
-                power_off: PathBuf::from(LOGO_SPECIAL_PATH),
-                share: PathBuf::from(LOGO_SPECIAL_PATH),
-            },
+            intermissions: Intermissions::default(),
             home: HomeSettings::default(),
             reader: ReaderSettings::default(),
             import: ImportSettings::default(),
